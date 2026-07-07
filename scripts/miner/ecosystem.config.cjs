@@ -1,64 +1,91 @@
 /**
- * PM2 ecosystem config for Poker44 UID 198 (justice-coldkey / justice-hotkey-poker44).
+ * PM2 ecosystem config for this Poker44 miner instance.
+ *
+ * Unlike the config this repo shipped with (which hardcoded the source
+ * top-miner's own wallet/path/port), every identity value here is read from
+ * this project's own `.env` at the repo root, so each of the poker2-hot-*
+ * clones runs under its own wallet/hotkey/port/model without editing this
+ * file directly.
  *
  * Usage:
  *   pm2 start scripts/miner/ecosystem.config.cjs
  *   pm2 save
- *
- * After a git push, update POKER44_MODEL_REPO_COMMIT to match `git rev-parse HEAD`
- * before R6 opens so the manifest matches the published repo.
  */
+const fs = require("fs");
+const path = require("path");
+
+const REPO_ROOT = path.resolve(__dirname, "..", "..");
+
+function loadEnvFile(envPath) {
+  const env = {};
+  if (!fs.existsSync(envPath)) return env;
+  for (const rawLine of fs.readFileSync(envPath, "utf8").split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
+function required(env, key) {
+  const value = env[key];
+  if (!value) {
+    throw new Error(`Missing ${key} in ${REPO_ROOT}/.env`);
+  }
+  return value;
+}
+
+const dotenv = loadEnvFile(path.join(REPO_ROOT, ".env"));
+
+const WALLET_NAME = required(dotenv, "POKER44_WALLET_NAME");
+const WALLET_HOTKEY = required(dotenv, "POKER44_WALLET_HOTKEY");
+const NETUID = dotenv.POKER44_NETUID || "126";
+const AXON_PORT = required(dotenv, "POKER44_AXON_PORT");
+const PM2_NAME = dotenv.POKER44_PM2_NAME || `poker44_miner_${WALLET_HOTKEY}`;
+
 module.exports = {
   apps: [
     {
-      name: "poker44-miner",
-      cwd: "/root/Poker44-top-miner",
+      name: PM2_NAME,
+      cwd: REPO_ROOT,
       script: "./miner_env/bin/python",
       args: [
         "./neurons/miner.py",
         "--netuid",
-        "126",
+        NETUID,
         "--wallet.name",
-        "justice-coldkey",
+        WALLET_NAME,
         "--wallet.hotkey",
-        "justice-hotkey-poker44",
+        WALLET_HOTKEY,
         "--subtensor.network",
         "finney",
         "--axon.port",
-        "8091",
+        AXON_PORT,
         "--logging.debug",
-        "--blacklist.allowed_validator_hotkeys",
-        "5E2LP6EnZ54m3wS8s1yPvD5c3xo71kQroBw7aUVK32TKeZ5u",
-        "5FxQcdsCXcNjWowQ63Y2oeMhN3JRQksejV3aHRr4XmtknM2k",
-        "5FZD47WhA1UaVicYAr7pGnWb2YQLMD7uViipDYN2r1AJ5ggD",
-        "5EP9fmtknrTnDhQmLRY9ciFYoM7YZM8rPWvQ9J7yywEsn126",
-        "5HWe7T96SrY4vRvaLmSoriUJ2CGvhRc559U1vZ1pNPuyz2VA",
-        "5CsvRJXuR955WojnGMdok1hbhffZyB4N5ocrv82f3p5A2zVp",
-        "5Hftk9jrMGSJtKBPWkkAkU53FUSr2BqHGPCThg7mbob3hEq1",
-        "5HmkWGB5PVzKCNLB4QxWWHFVEHPAbKKxGyoXW7Evs38gs126",
-        "5G9hfkx9wGB1CLMT9WXkpHSAiYzjZb5o1Boyq4KAdDhjwrc5",
-        "5FLoWCDovMPeH3Gv4syQSZ8TuKcMv6N27g8diDU8zJSeRv8m",
-        "5DqrUa2z6E9taJdY8FGiPCrtCswsEjHjPbVo5xcTw2GqvKZm",
+        "--blacklist.force_validator_permit",
       ],
       interpreter: "none",
       env: {
-        PYTHONPATH: "/root/Poker44-top-miner",
-        POKER44_MODEL_PATH: "/root/Poker44-top-miner/models/poker44_v124_deploy.joblib",
-        POKER44_MODEL_NAME: "poker44-v124-hybrid",
-        POKER44_MODEL_VERSION: "1.24.0",
-        POKER44_MODEL_SHA256:
-          "3cf1c3792ae7e2e0f1904e6d83164ea1e71add6f0edb132c84454b84ebb396b5",
-        POKER44_MODEL_ARTIFACT_SHA256:
-          "3cf1c3792ae7e2e0f1904e6d83164ea1e71add6f0edb132c84454b84ebb396b5",
-        POKER44_MODEL_REPO_URL:
-          "https://github.com/Yaroslav98214/poker44-handngram-miner.git",
-        POKER44_MODEL_REPO_COMMIT:
-          "40eefd99fd4898ef335e5f43054aad083e40cc7d",
+        PYTHONPATH: REPO_ROOT,
+        POKER44_MODEL_PATH: dotenv.POKER44_MODEL_PATH || "",
+        POKER44_MODEL_NAME: dotenv.POKER44_MODEL_NAME || "",
+        POKER44_MODEL_VERSION: dotenv.POKER44_MODEL_VERSION || "",
+        POKER44_MODEL_FRAMEWORK: dotenv.POKER44_MODEL_FRAMEWORK || "",
+        POKER44_MODEL_REPO_URL: dotenv.POKER44_MODEL_REPO_URL || "",
         POKER44_MODEL_OPEN_SOURCE: "true",
-        POKER44_MODEL_FRAMEWORK: "hybrid-lgb-xgb-et-hgram-v22-apfirst",
-        POKER44_MODEL_TRAINING_DATA_SOURCES: "released_training_benchmark_v113",
+        POKER44_MODEL_TRAINING_DATA_SOURCES: "released_training_benchmark",
         POKER44_MODEL_TRAINING_DATA_STATEMENT:
-          "Trained on public Poker44 benchmark v1.13 through 2026-07-06 with holdout-first calibration for v2.2 competition.",
+          dotenv.POKER44_MODEL_TRAINING_DATA_STATEMENT || "",
         POKER44_MODEL_PRIVATE_DATA_ATTESTATION:
           "No private data used. Training uses only the public benchmark API corpus.",
         POKER44_MODEL_DATA_ATTESTATION:

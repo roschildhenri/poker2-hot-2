@@ -21,10 +21,15 @@ runs/
 output.png
 .vscode/*
 flightplans/*
-# model/*
+model/
 hands_generator/
 models/*
 runs/*
+**/artifacts/
+*.joblib
+*.pkl
+*.pt
+*.onnx
 # C extensions
 *.so
 

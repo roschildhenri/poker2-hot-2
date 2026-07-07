@@ -293,4 +293,12 @@ def chunk_features(chunk: list[dict[str, Any]]) -> dict[str, float]:
     out["schema_low_action_entropy_hand_rate"] = _safe_div(low_action_entropy, n)
     out["schema_high_actor_entropy_hand_rate"] = _safe_div(high_actor_entropy, n)
     out["schema_long_action_hand_rate"] = _safe_div(long_action_hand, n)
+
+    # Coefficient of variation of per-hand aggression share across the chunk:
+    # a bot playing one fixed strategy stays flat hand-to-hand (low CV), while
+    # a human swings between passive and aggressive stretches (high CV).
+    out["schema_aggression_share_cv"] = _safe_div(
+        out.get("schema_aggression_share_std", 0.0),
+        max(1e-6, abs(out.get("schema_aggression_share_mean", 0.0))),
+    )
     return out
